@@ -42,6 +42,7 @@ export function hash(value){const salt=random();return salt+'.'+scryptSync(value
 export function verify(value,stored){const [salt,encoded]=stored.split('.');return Boolean(encoded)&&timingSafeEqual(Buffer.from(encoded,'hex'),scryptSync(value,salt,64))}
 
 if(!await one('SELECT id FROM settings'))await tx(async()=>{
+ if(await one('SELECT id FROM settings'))return;
  await run('INSERT INTO settings VALUES(1,?)',JSON.stringify(settings));
  const credentials=[];
  for(const [login,name,role,passwordEnv] of [['owner','เจ้าของร้าน','admin','OWNER_PASSWORD'],['barber1','ช่างบอส','staff','BARBER1_PASSWORD'],['barber2','ช่างนัท','staff','BARBER2_PASSWORD']]){
