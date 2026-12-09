@@ -82,5 +82,6 @@ async function worker(){if(running)return;running=true;try{
 if(!(process.env.NODE_ENV==='test'&&process.env.OZZI_TEST_NO_DELIVERY==='1'))setInterval(()=>worker().catch(e=>console.error(e.message)),2000).unref();
 const server=tls?https.createServer({cert:readFileSync(process.env.TLS_CERT),key:readFileSync(process.env.TLS_KEY)},handler):http.createServer(handler);
 export {handler};
+export default handler;
 if (!process.env.VERCEL) server.listen(Number(process.env.PORT||3033),process.env.HOST||'127.0.0.1',()=>console.log('OZZI listening on '+server.address().port+' | credentials: '+dir+'/demo-accounts.txt'));
 
