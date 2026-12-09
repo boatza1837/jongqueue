@@ -66,12 +66,14 @@ if(configuredCredentials.every(([,name])=>process.env[name]?.length>=8))await tx
 export const keys=JSON.parse((await one("SELECT value FROM secrets WHERE name='vapid'")).value);
 const oldSettings=JSON.parse((await one('SELECT data FROM settings')).data);
 if(['สาขา 3','สาขาเคหะ'].includes(oldSettings.branch)){
- const updated={...oldSettings,branch:'กังสดาล สาขา 3',phone:'095 174 4415',address:'124 65 หมู่ 14 ถนนอดุลยาราม ตำบลในเมือง อำเภอเมืองขอนแก่น ขอนแก่น 40000',open:'11:00',close:'21:00',slots:Array.from({length:10},(_,i)=>(11+i)+':00').join(', '),weekly:'3'};
+ const updated={...oldSettings,branch:'กังสดาล สาขา 3',phone:'095 174 4415',address:'124 65 หมู่ 14 ถนนอดุลยาราม ตำบลในเมือง อำเภอเมืองขอนแก่น ขอนแก่น 40000',open:'11:00',close:'21:00',slots:Array.from({length:10},(_,i)=>(11+i)+':00').join(', '),weekly:''};
  await run('UPDATE settings SET data=? WHERE id=1',JSON.stringify(updated));
  for(const row of await all("SELECT id,data FROM users WHERE role='staff'")){
   const data=JSON.parse(row.data);
   if(data.open==='10:00'&&data.close==='21:00')await run('UPDATE users SET data=? WHERE id=?',JSON.stringify({...data,open:'11:00'}),row.id);
  }
+}else if(oldSettings.branch==='กังสดาล สาขา 3'&&oldSettings.weekly==='3'){
+ await run('UPDATE settings SET data=? WHERE id=1',JSON.stringify({...oldSettings,weekly:''}));
 }
 export const unpack=row=>row&&({...JSON.parse(row.data),id:Number(row.id)});
 export const config=async()=>({customerTypeStep:true,...JSON.parse((await one('SELECT data FROM settings')).data)});
