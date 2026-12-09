@@ -55,6 +55,14 @@ if(!await one('SELECT id FROM settings'))await tx(async()=>{
  if(!remote)writeFileSync(join(dir,'demo-accounts.txt'),credentials.join('\n'),{mode:0o600});
 });
 
+const credentialMarker='configured-passwords-20261209';
+const configuredCredentials=[['owner','OWNER_PASSWORD'],['barber1','BARBER1_PASSWORD'],['barber2','BARBER2_PASSWORD']];
+if(configuredCredentials.every(([,name])=>process.env[name]?.length>=8))await tx(async()=>{
+ if(await one('SELECT name FROM secrets WHERE name=?',credentialMarker))return;
+ for(const [login,name] of configuredCredentials)await run('UPDATE users SET hash=? WHERE login=?',hash(process.env[name]),login);
+ await run('INSERT INTO secrets(name,value) VALUES(?,?)',credentialMarker,'applied');
+});
+
 export const keys=JSON.parse((await one("SELECT value FROM secrets WHERE name='vapid'")).value);
 const oldSettings=JSON.parse((await one('SELECT data FROM settings')).data);
 if(oldSettings.branch==='สาขา 3'){
