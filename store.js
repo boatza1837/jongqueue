@@ -153,25 +153,44 @@ export async function autoSlots(service,day,snapshot){
 }
 
 export async function reserve(payload,actor){return tx(async()=>{
- const service=(await services()).find(value=>value.id===Number(payload.service));
- if(!service)fail('กรุณาเลือกบริการ');
- let barber;
- if(!actor&&payload.customerType==='new'){
-  for(const candidate of (await users()).filter(value=>value.role==='staff'&&value.active&&value.online&&service.staff.includes(value.id))){
-   if((await availability(service,candidate,payload.day)).some(slot=>slot.time===payload.time&&!slot.reason)){barber=candidate;break}
-  }
-  if(!barber)fail('รอบเวลานี้เต็มแล้ว กรุณาเลือกเวลาใหม่',409);
- }else barber=(await users()).find(value=>value.role==='staff'&&value.id===Number(payload.staff));
- if(!barber)fail('กรุณาเลือกบริการและช่าง');
- if(actor&&actor.role!=='admin'&&(!actor.walkin||actor.id!==barber.id))fail('ไม่มีสิทธิ์',403);
- const chosen=(await availability(service,barber,payload.day,Boolean(actor))).find(slot=>slot.time===payload.time);
- if(!chosen||chosen.reason)fail(chosen?.reason||'รอบเวลาไม่ถูกต้อง',409);
+ if(!dayOK(payload.day)||!Number.isInteger(Number(payload.service))||typeof payload.time!=='string'||typeof payload.phone!=='string')fail('ข้อมูลคิวไม่ถูกต้อง');
+ const [cfg,svc,team,rr,busy,devices]=await executor().batch([
+  'SELECT data FROM settings WHERE id=1',
+  statement('SELECT id,data FROM services WHERE id=?',[Number(payload.service)]),
+  "SELECT id,data FROM users WHERE role='staff' ORDER BY id",
+  'SELECT id,data FROM rules ORDER BY id',
+  statement("SELECT staff,start,finish FROM bookings WHERE day=? AND status NOT IN ('cancelled','no_show')",[payload.day]),
+  'SELECT s.id,s.user,u.role,u.data FROM subscriptions s JOIN users u ON u.id=s.user'
+ ]);
+ const service=unpack(svc.rows[0]),shop=JSON.parse(cfg.rows[0].data),rulesToday=rr.rows.map(unpack);
+ if(!service?.active)fail('กรุณาเลือกบริการ');
+ const auto=!actor&&payload.customerType==='new',now=bkk();
+ let barber,reason;
+ for(const candidate of team.rows.map(unpack)){
+  if(auto?(!candidate.active||!candidate.online||!service.staff.includes(candidate.id)):candidate.id!==Number(payload.staff))continue;
+  if(actor&&actor.role!=='admin'&&(!actor.walkin||actor.id!==candidate.id))fail('ไม่มีสิทธิ์',403);
+  const snapshot=[shop,rulesToday,busy.rows.filter(x=>Number(x.staff)===candidate.id)];
+  const slot=(await availability(service,candidate,payload.day,Boolean(actor),0,now,snapshot)).find(x=>x.time===payload.time);
+  if(slot&&!slot.reason){barber=candidate;break}
+  reason=slot?.reason;
+ }
+ if(!barber)fail(auto?'รอบเวลานี้เต็มแล้ว กรุณาเลือกเวลาใหม่':reason||'รอบเวลาไม่ถูกต้อง',409);
  if(typeof payload.name!=='string'||!payload.name.trim()||payload.name.length>100||!/^0\d{9}$/.test(payload.phone))fail('กรุณาตรวจสอบชื่อและเบอร์โทร');
  if(payload.note!==undefined&&(typeof payload.note!=='string'||payload.note.length>500))fail('หมายเหตุต้องไม่เกิน 500 ตัวอักษร');
- const shop=await config(),data={customerType:actor?'walkin':payload.customerType||'returning',note:(payload.note||'').trim(),name:payload.name.trim(),phone:payload.phone,service:service.id,serviceName:service.name,price:service.price,duration:service.duration,barber:barber.name,walkin:Boolean(actor)};
+ const data={customerType:actor?'walkin':payload.customerType||'returning',note:(payload.note||'').trim(),name:payload.name.trim(),phone:payload.phone,service:service.id,serviceName:service.name,price:service.price,duration:service.duration,barber:barber.name,walkin:Boolean(actor)};
  const token=random(),start=mins(payload.time),status=shop.manual&&!actor?'pending':'confirmed';
  const result=await run('INSERT INTO bookings(token,staff,day,start,finish,status,data) VALUES(?,?,?,?,?,?,?)',digest(token),barber.id,payload.day,start,start+service.duration+shop.gap,status,JSON.stringify(data));
  const id=Number(result.lastInsertRowid);
- await notify('new:'+id,barber.id,{title:'มีลูกค้าจองคิวใหม่!',body:data.name+' · '+service.name+' · '+payload.day+' '+payload.time,booking:id});
- await reminder(id,barber.id,payload.day,payload.time);await audit(actor,'จองคิว',{id});return {id,token};
+ const at=Date.now(),due=Date.parse(payload.day+'T'+payload.time+':00+07:00')-600000;
+ const writes=[statement('INSERT INTO audit_logs(actor,action,detail,at) VALUES(?,?,?,?)',[actor?.id??null,'จองคิว',JSON.stringify({id}),at])];
+ for(const device of devices.rows){
+  const user=JSON.parse(device.data);
+  if(!user.active||!(Number(device.user)===barber.id||device.role==='admin'&&user.allPush))continue;
+  const url=(device.role==='admin'?'/admin':'/staff')+'#q'+id;
+  const enqueue=(event,title,body,when)=>writes.push(statement('INSERT INTO jobs(event,user,device,payload,due) VALUES(?,?,?,?,?)',[event+'-'+device.id,device.user,device.id,JSON.stringify({title,body,booking:id,url}),when]));
+  enqueue('new:'+id,'มีลูกค้าจองคิวใหม่!',data.name+' · '+service.name+' · '+payload.day+' '+payload.time,at);
+  if(due>at)enqueue('remind:'+id+':'+due,'ใกล้ถึงคิว','อีก 10 นาที เริ่มบริการเวลา '+payload.time,due);
+ }
+ await executor().batch(writes);
+ return {id,token,receipt:{...data,id,day:payload.day,time:payload.time,status}};
 });}

@@ -3,3 +3,31 @@
 .heroPhoto{object-position:center 34%}pre{white-space:pre-wrap;overflow-wrap:anywhere}.card .tag{display:inline-block}
 [hidden]{display:none!important}
 @media(max-width:600px){header{flex-wrap:wrap;padding-top:10px;padding-bottom:10px}nav{width:100%;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap}nav a{white-space:nowrap}main{padding-left:12px;padding-right:12px}.row{min-width:0}.row>*{min-width:0}.tabs{max-width:100%;scrollbar-width:thin}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.cards,.formgrid{grid-template-columns:minmax(0,1fr)}.summary{overflow-wrap:anywhere}dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 28px);padding:16px}.actions>*{min-height:42px}.cal{gap:2px}.cal button{min-width:0;padding:8px 0}}
+
+.backoffice{font-family:system-ui,"Noto Sans Thai","Leelawadee UI",sans-serif}
+.backoffice :is(h1,h2,h3){letter-spacing:0;line-height:1.35}
+.backoffice :is(button,input:not([type=checkbox]),select){min-height:44px;border-radius:12px;font-size:16px}
+.backoffice :is(.card,.panel,.metric,dialog){border-radius:18px;box-shadow:0 5px 18px #261d0906}
+.backoffice .login{max-width:430px;padding:clamp(21px,5vw,36px);margin:clamp(18px,6vh,70px) auto}
+.backoffice .login>small:first-child{font-weight:800;letter-spacing:.18em;color:var(--muted)}
+.backoffice .login label{margin:18px 0;font-size:15px}
+.backoffice .login input{margin-top:7px;min-height:50px;padding:12px}
+.backoffice .login .primary{min-height:52px;font-weight:700}
+.backoffice .identity{gap:12px}.identity h1{font-size:clamp(23px,4vw,32px);margin:3px 0}
+.backoffice #logout{margin-left:auto;font-size:14px;padding:8px 12px}
+.backoffice .tabs{display:flex;flex-wrap:wrap;gap:6px;padding:6px;background:var(--tint);border-radius:16px;overflow:visible}
+.backoffice .tabs button{flex:1 1 auto;font-size:15px;border-color:transparent;font-weight:650}
+.backoffice .tabs button:not(.chosen){background:transparent}
+.backoffice .metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.backoffice .metric{padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap}
+.backoffice .metric b{font-size:24px}.backoffice .metric small{font-size:14px}
+.backoffice .more-stats{margin:8px 0 16px}.more-stats summary{padding:8px 0;color:var(--muted);font-size:14px}
+.backoffice .next-up{border-left:4px solid #bc9655;border-radius:6px 14px 14px 6px;background:var(--panel);padding:14px 16px;font-weight:650;overflow-wrap:anywhere}
+.backoffice .filters{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:end}
+.filters label{margin:0}.backoffice #walk,.backoffice #add{background:var(--fg);color:var(--bg);font-weight:700}
+.backoffice .cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
+.backoffice .card{overflow-wrap:anywhere;min-width:0;content-visibility:auto;contain-intrinsic-size:auto 185px}
+.backoffice .card p{color:var(--muted);margin:8px 0 12px}.backoffice [data-book]{float:right}
+.backoffice .tag{display:inline-block;padding:6px 11px}
+.backoffice nav a[aria-current=page]{font-weight:800;text-decoration:underline;text-underline-offset:6px;text-decoration-color:#b08b48}
+@media(max-width:650px){.backoffice header{gap:4px}.backoffice nav{justify-content:space-between}.backoffice nav a{font-size:14px;padding:9px 5px}.backoffice .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.backoffice .tabs:has(button:nth-child(2):last-child){grid-template-columns:1fr 1fr}.backoffice .tabs button{font-size:14px;padding:7px 2px}.backoffice .filters{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.backoffice #walk{grid-column:1/-1}.backoffice .metric{padding:11px 13px}.backoffice #toggle,.backoffice #pause{font-size:14px;padding:9px;margin-bottom:5px}.backoffice .identity small{font-size:12px}.backoffice .identity{gap:6px}.backoffice .identity>div{flex:1}.backoffice .actions button{flex:1 1 auto}.backoffice .cal button{font-size:14px}}

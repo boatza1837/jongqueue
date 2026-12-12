@@ -23,5 +23,5 @@ export async function deliver(s,payload,keys,subject){
  const body=cat(salt,Buffer.from([0,0,16,0,65]),pub,cipher.update(cat(Buffer.from(JSON.stringify(payload)),Buffer.from([2]))),cipher.final(),cipher.getAuthTag());
  const token=[{alg:'ES256',typ:'JWT'},{aud:new URL(s.endpoint).origin,exp:Math.floor(Date.now()/1000)+3600,sub:subject}].map(v=>enc(JSON.stringify(v))).join('.');
  const sig=sign('sha256',Buffer.from(token),{key:createPrivateKey({key:keys.private,format:'jwk'}),dsaEncoding:'ieee-p1363'});
- return (await fetch(s.endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),headers:{Authorization:'vapid t='+token+'.'+enc(sig)+', k='+keys.public,TTL:'600','Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream'},body})).status;
+ return (await fetch(s.endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),headers:{Authorization:'vapid t='+token+'.'+enc(sig)+', k='+keys.public,TTL:'600',Urgency:'high','Content-Encoding':'aes128gcm','Content-Type':'application/octet-stream'},body})).status;
 }
