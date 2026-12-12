@@ -57,14 +57,23 @@ if(!await one('SELECT id FROM settings'))await tx(async()=>{
 
 const credentialMarker='configured-passwords-20261209';
 const configuredCredentials=[['owner','OWNER_PASSWORD'],['barber1','BARBER1_PASSWORD'],['barber2','BARBER2_PASSWORD']];
-if(configuredCredentials.every(([,name])=>process.env[name]?.length>=8))await tx(async()=>{
+if(configuredCredentials.every(([,name])=>process.env[name]?.length>=8)&&!await one('SELECT name FROM secrets WHERE name=?',credentialMarker))await tx(async()=>{
  if(await one('SELECT name FROM secrets WHERE name=?',credentialMarker))return;
- for(const [login,name] of configuredCredentials)await run('UPDATE users SET hash=? WHERE login=?',hash(process.env[name]),login);
+ for(const [login,name] of configuredCredentials){
+  await run('UPDATE users SET hash=? WHERE login=?',hash(process.env[name]),login);
+  await run('DELETE FROM sessions WHERE user=(SELECT id FROM users WHERE login=?)',login);
+ }
  await run('INSERT INTO secrets(name,value) VALUES(?,?)',credentialMarker,'applied');
 });
 
-export const keys=JSON.parse((await one("SELECT value FROM secrets WHERE name='vapid'")).value);
-const oldSettings=JSON.parse((await one('SELECT data FROM settings')).data);
+const [keyRows,openingRows]=await db.batch([
+ "SELECT value FROM secrets WHERE name='vapid'",
+ "SELECT name FROM secrets WHERE name='daily-hours-v1'"
+],'read');
+export const keys=JSON.parse(keyRows.rows[0].value);
+if(!openingRows.rows.length)await tx(async()=>{
+ if(await one("SELECT name FROM secrets WHERE name='daily-hours-v1'"))return;
+ const oldSettings=JSON.parse((await one('SELECT data FROM settings WHERE id=1')).data);
 if(['สาขา 3','สาขาเคหะ'].includes(oldSettings.branch)){
  const updated={...oldSettings,branch:'กังสดาล สาขา 3',phone:'095 174 4415',address:'124 65 หมู่ 14 ถนนอดุลยาราม ตำบลในเมือง อำเภอเมืองขอนแก่น ขอนแก่น 40000',open:'11:00',close:'21:00',slots:Array.from({length:10},(_,i)=>(11+i)+':00').join(', '),weekly:''};
  await run('UPDATE settings SET data=? WHERE id=1',JSON.stringify(updated));
@@ -75,6 +84,8 @@ if(['สาขา 3','สาขาเคหะ'].includes(oldSettings.branch)){
 }else if(oldSettings.branch==='กังสดาล สาขา 3'&&oldSettings.weekly==='3'){
  await run('UPDATE settings SET data=? WHERE id=1',JSON.stringify({...oldSettings,weekly:''}));
 }
+ await run("INSERT INTO secrets(name,value) VALUES('daily-hours-v1','applied')");
+});
 export const unpack=row=>row&&({...JSON.parse(row.data),id:Number(row.id)});
 export const config=async()=>({customerTypeStep:true,...JSON.parse((await one('SELECT data FROM settings')).data)});
 export const users=async()=>(await all('SELECT id,login,role,data FROM users')).map(row=>({...unpack(row),login:row.login,role:row.role}));
@@ -88,7 +99,7 @@ export const dayOK=day=>/^\d{4}-\d\d-\d\d$/.test(day)&&Number.isFinite(Date.pars
 export const slots=value=>value.split(',').map(item=>item.trim()).filter(Boolean);
 export const overlap=(a,b,c,d)=>a<d&&b>c;
 export const book=row=>row&&({...unpack(row),staff:Number(row.staff),day:row.day,time:clock(Number(row.start)),status:row.status});
-export const bookings=async()=>(await all('SELECT * FROM bookings ORDER BY day,start')).map(book);
+export const bookings=async(staffId)=>(staffId==null?await all('SELECT * FROM bookings ORDER BY day,start'):await all('SELECT * FROM bookings WHERE staff=? ORDER BY day,start',staffId)).map(book);
 export function online(settingsValue,now){return settingsValue.online&&(!settingsValue.pausedUntil||now>=settingsValue.pausedUntil)}
 
 export async function availability(service,barber,day,walk=false,exclude=0,now=bkk(),snapshot){
@@ -132,9 +143,9 @@ export async function reminder(id,staff,day,time){
  const due=Date.parse(day+'T'+time+':00+07:00')-600000;
  if(due>Date.now())await notify('remind:'+id+':'+due,staff,{title:'ใกล้ถึงคิว',body:'อีก 10 นาที เริ่มบริการเวลา '+time,booking:id},due);
 }
-export async function autoSlots(service,day){
+export async function autoSlots(service,day,snapshot){
  const times=new Set(),reasons=[];
- const [shop,allRules,staff,busy]=await Promise.all([config(),rules(),users(),all("SELECT staff,start,finish FROM bookings WHERE day=? AND status NOT IN ('cancelled','no_show')",day)]);
+ const [shop,allRules,staff,busy]=snapshot||await Promise.all([config(),rules(),users(),all("SELECT staff,start,finish FROM bookings WHERE day=? AND status NOT IN ('cancelled','no_show')",day)]);
  const barbers=staff.filter(value=>value.role==='staff'&&value.active&&value.online&&service.staff.includes(value.id));
  for(const barber of barbers)for(const slot of await availability(service,barber,day,false,0,bkk(),[shop,allRules,busy.filter(row=>Number(row.staff)===barber.id)])){if(!slot.reason)times.add(slot.time);else reasons.push(slot.reason)}
  if(!times.size)return [{time:'',reason:!barbers.length?'ไม่มีช่างที่พร้อมรับบริการ':reasons.includes('ร้านปิด')?'ร้านปิด':reasons.includes('ปิดรับจอง')?'ปิดรับจอง':reasons[0]||'ไม่มีเวลาว่างในวันที่เลือก'}];
